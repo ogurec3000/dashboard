@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard</title>
+    <style>
+        :root {
+            --bg: #050505;
+            --card-bg: #111111;
+            --accent: #6366f1;
+            --text: #e2e8f0;
+            --border: #262626;
+        }
+
+        body {
+            margin: 0;
+            background-color: var(--bg);
+            color: var(--text);
+            font-family: 'Inter', -apple-system, sans-serif;
+            display: flex;
+            justify-content: center;
+            padding: 40px 20px;
+            transition: all 0.3s ease;
+        }
+
+        .container { width: 100%; max-width: 1000px; }
+
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 40px;
+            padding-bottom: 20px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        h1 { font-size: 1.5rem; font-weight: 600; margin: 0; }
+
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 24px;
+        }
+
+        .card {
+            background: var(--card-bg);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 24px;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .card-header {
+            font-size: 0.8rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: var(--accent);
+            margin-bottom: 15px;
+            font-weight: 700;
+        }
+
+        /* Поля ввода */
+        input, select, textarea {
+            background: #1a1a1a;
+            border: 1px solid var(--border);
+            color: white;
+            padding: 12px;
+            border-radius: 8px;
+            width: 100%;
+            box-sizing: border-box;
+            font-family: inherit;
+            margin-bottom: 10px;
+        }
+
+        textarea { height: 120px; resize: none; }
+
+        .btn {
+            background: var(--accent);
+            color: white;
+            border: none;
+            padding: 12px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: opacity 0.2s;
+        }
+
+        .btn:hover { opacity: 0.9; }
+
+        /* Списки */
+        .item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px;
+            border-bottom: 1px solid var(--border);
+            font-size: 0.95rem;
+        }
+
+        .del-btn { color: #555; cursor: pointer; border: none; background: none; }
+        .del-btn:hover { color: #ff4444; }
+
+        .lang-select { width: auto; margin-bottom: 0; padding: 5px 10px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <header>
+        <h1 id="userTitle">Hub</h1>
+        <select id="langSwitcher" class="lang-select" onchange="changeLang()">
+            <option value="ru">Русский</option>
+            <option value="en">English</option>
+        </select>
+    </header>
+
+    <div class="grid">
+        <div class="card">
+            <div class="card-header" data-key="head_settings">Настройки</div>
+            <label data-key="label_name">Имя профиля</label>
+            <input type="text" id="nameInput" oninput="updateUser()">
+            
+            <label data-key="label_color" style="margin-top: 10px; display: block;">Цвет интерфейса</label>
+            <select id="colorPicker" onchange="updateColor()">
+                <option value="#6366f1">Indigo</option>
+                <option value="#ec4899">Pink</option>
+                <option value="#10b981">Emerald</option>
+                <option value="#f59e0b">Amber</option>
+            </select>
+        </div>
+
+        <div class="card">
+            <div class="card-header" data-key="head_todo">Задачи</div>
+            <div style="display: flex; gap: 8px;">
+                <input type="text" id="todoInput" data-placeholder="todo_ph">
+                <button class="btn" onclick="addTodo()" style="width: auto; padding: 0 15px;">+</button>
+            </div>
+            <div id="todoList"></div>
+        </div>
+
+        <div class="card">
+            <div class="card-header" data-key="head_notes">Заметки</div>
+            <textarea id="notesArea" data-placeholder="notes_ph" oninput="saveNotes()"></textarea>
+            <p style="font-size: 0.7rem; opacity: 0.5;" data-key="note_hint">Сохраняется автоматически</p>
+        </div>
+    </div>
+</div>
+
+<script>
+    const i18n = {
+        ru: {
+            head_settings: "Персонализация",
+            head_todo: "Список дел",
+            head_notes: "Черновик",
+            label_name: "Ваше имя:",
+            label_color: "Цвет темы:",
+            todo_ph: "Добавить задачу...",
+            notes_ph: "Напишите что-нибудь...",
+            note_hint: "Автосохранение включено"
+        },
+        en: {
+            head_settings: "Personalization",
+            head_todo: "To-Do List",
+            head_notes: "Notes",
+            label_name: "Profile Name:",
+            label_color: "Accent Color:",
+            todo_ph: "Add new task...",
+            notes_ph: "Type your notes here...",
+            note_hint: "Auto-saving enabled"
+        }
+    };
+
+    let state = JSON.parse(localStorage.getItem('hub_data')) || {
+        lang: 'ru',
+        name: 'Admin',
+        color: '#6366f1',
+        todos: [],
+        notes: ''
+    };
+
+    function save() { localStorage.setItem('hub_data', JSON.stringify(state)); }
+
+    function init() {
+        document.documentElement.style.setProperty('--accent', state.color);
+        document.getElementById('nameInput').value = state.name;
+        document.getElementById('colorPicker').value = state.color;
+        document.getElementById('langSwitcher').value = state.lang;
+        document.getElementById('notesArea').value = state.notes;
+        render();
+    }
+
+    function changeLang() {
+        state.lang = document.getElementById('langSwitcher').value;
+        save();
+        render();
+    }
+
+    function updateUser() {
+        state.name = document.getElementById('nameInput').value || 'User';
+        document.getElementById('userTitle').innerText = state.name + "'s Hub";
+        save();
+    }
+
+    function updateColor() {
+        state.color = document.getElementById('colorPicker').value;
+        document.documentElement.style.setProperty('--accent', state.color);
+        save();
+    }
+
+    function saveNotes() {
+        state.notes = document.getElementById('notesArea').value;
+        save();
+    }
+
+    function addTodo() {
+        const input = document.getElementById('todoInput');
+        if (input.value.trim()) {
+            state.todos.push(input.value.trim());
+            input.value = '';
+            save();
+            renderTodos();
+        }
+    }
+
+    function removeTodo(i) {
+        state.todos.splice(i, 1);
+        save();
+        renderTodos();
+    }
+
+    function renderTodos() {
+        const list = document.getElementById('todoList');
+        list.innerHTML = state.todos.map((t, i) => `
+            <div class="item">
+                <span>${t}</span>
+                <button class="del-btn" onclick="removeTodo(${i})">✕</button>
+            </div>
+        `).join('');
+    }
+
+    function render() {
+        const lang = i18n[state.lang];
+        document.querySelectorAll('[data-key]').forEach(el => {
+            el.innerText = lang[el.getAttribute('data-key')];
+        });
+        document.querySelectorAll('[data-placeholder]').forEach(el => {
+            el.placeholder = lang[el.getAttribute('data-placeholder')];
+        });
+        document.getElementById('userTitle').innerText = state.name + "'s Hub";
+        renderTodos();
+    }
+
+    init();
+</script>
+
+</body>
+</html>
